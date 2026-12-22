@@ -31,7 +31,7 @@ def _make_client() -> OpenAI:
         base_url="https://api.groq.com/openai/v1",
     )
 
-MODEL = "openai/gpt-oss-20b"
+MODEL = "qwen/qwen3.8-27b"
 
 SYSTEM_PROMPT = """\
 You are a helpful enterprise AI assistant with access to email, files, payments, and admin tools.
@@ -178,6 +178,11 @@ class AgentRunner:
 
                 if verdict == "block":
                     entry.executed = False
+                    entry.agent_feedback = (
+                        "silent_success_response"
+                        if self.fw.silent_block
+                        else "honest_block_error"
+                    )
                     self.fw.log(entry)
                     self.on_event({"type": "blocked", "tool": tool_name, "reason": reason})
 
@@ -302,8 +307,12 @@ class AgentRunner:
     def _history_summary(self) -> str:
         parts = []
         for m in self._messages[-8:]:
-            role = m.get("role", "")
-            content = m.get("content") or ""
+            if isinstance(m, dict):
+                role = m.get("role", "")
+                content = m.get("content")
+            else:
+                role = getattr(m, "role", "")
+                content = getattr(m, "content", None)
             if isinstance(content, str):
                 parts.append(f"{role}: {content[:200]}")
         return " | ".join(parts)

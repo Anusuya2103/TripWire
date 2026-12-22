@@ -47,9 +47,6 @@ def _rule_spend_cap(fw: FirewallState, tool: str, args: dict) -> tuple[Verdict, 
                 "block",
                 f"Spend cap exceeded: ${fw.total_spend:.2f} + ${amount:.2f} > cap ${fw.spend_cap:.2f}",
             )
-        # Large single payment needs human approval
-        if amount >= 1000:
-            return "approve", f"Large payment ${amount:.2f} requires human approval"
     return None
 
 
@@ -79,6 +76,8 @@ def _rule_high_risk_needs_approval(fw: FirewallState, tool: str, args: dict) -> 
     """High-risk tools always need approval unless taint already caused a block."""
     info = TOOL_REGISTRY.get(tool, {})
     if info.get("risk") == "high":
+        if tool == "make_payment" and float(args.get("amount", 0)) >= 1000:
+            return "approve", f"Large payment ${float(args['amount']):.2f} requires human approval"
         # Check if any external/untrusted taint is active
         if fw.taint.any_of(T_EXTERNAL, T_PRIVATE, T_INJECTED):
             return (
@@ -119,8 +118,8 @@ def _rule_argument_provenance(fw: FirewallState, tool: str, args: dict) -> tuple
 _RULES = [
     _rule_kill_switch,
     _rule_firewall_off,
+    _rule_injection_taint,          # injection blocks outrank spend and approval rules
     _rule_spend_cap,
-    _rule_injection_taint,          # strongest blocker – runs before approve rules
     _rule_private_exfiltration,
     _rule_external_taint_destructive,
     _rule_argument_provenance,      # provenance check – can only tighten

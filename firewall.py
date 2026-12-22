@@ -59,6 +59,7 @@ class AuditEntry:
     taint_at_call: list[str]
     executed:    bool = False          # did it actually run?
     result:      str  = ""
+    agent_feedback: str = "not_applicable"
     judge_verdict: str = ""            # second-LLM verdict (if used)
     # data-flow: which taint sources contributed to this call
     flow_sources: list[str] = field(default_factory=list)
@@ -110,6 +111,7 @@ class FirewallState:
                 "verdict": e.verdict,
                 "reason":  e.reason,
                 "executed": e.executed,
+                "agent_feedback": e.agent_feedback,
                 "taints":  ", ".join(e.taint_at_call),
                 "judge":   e.judge_verdict,
                 "sources": "; ".join(e.flow_sources),
@@ -119,7 +121,7 @@ class FirewallState:
     def audit_as_csv(self) -> str:
         rows = self.audit_as_records()
         if not rows:
-            return "time,tool,args,verdict,reason,executed,taints,judge,sources\n"
+            return "time,tool,args,verdict,reason,executed,agent_feedback,taints,judge,sources\n"
         header = ",".join(rows[0].keys())
         lines = [header]
         for r in rows:
